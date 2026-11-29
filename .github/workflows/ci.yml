@@ -1,0 +1,165 @@
+# awe32emu_rs v1.0.0 — CI: build, test, fuzz, parity with the C++ reference,
+# Windows builds, and release artifacts on version tags (v*).
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  APP: awe32emu_rs_v1.0.0
+
+jobs:
+  linux:
+    name: Linux build + tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: System packages (FLTK/X11/Pango, ALSA, CMake)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build \
+            libasound2-dev libx11-dev libxext-dev libxft-dev libxinerama-dev libxcursor-dev \
+            libxrender-dev libxfixes-dev libpango1.0-dev libgl1-mesa-dev libglu1-mesa-dev
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build (GUI + audio)
+        run: ./build_linux.sh
+      - name: Build headless CLI (no default features)
+        run: cargo build --release --locked --no-default-features
+      - name: Synthetic fixtures
+        run: python3 tools/gen_fixtures.py "$RUNNER_TEMP/fx"
+      - name: Unit tests + parser/synth fuzzing (release)
+        run: cargo test --release --locked
+        env:
+          AWE_FIXTURES: ${{ runner.temp }}/fx
+      - name: Tests with overflow checks (debug)
+        run: cargo test --locked
+        env:
+          AWE_FIXTURES: ${{ runner.temp }}/fx
+      - name: CLI smoke test
+        run: |
+          ./$APP --version
+          ./$APP --changelog | head -3
+          ./$APP "$RUNNER_TEMP/fx/song.mid" --rom "$RUNNER_TEMP/fx/rom.raw" \
+            --sf "$RUNNER_TEMP/fx/bank.sf2" --driver dos --wav "$RUNNER_TEMP/out.wav"
+          test "$(stat -c %s "$RUNNER_TEMP/out.wav")" -gt 100000
+      - uses: actions/upload-artifact@v4
+        with:
+          name: awe32emu_rs_v1.0.0-linux-x86_64
+          path: awe32emu_rs_v1.0.0
+          if-no-files-found: error
+
+  parity:
+    name: Bit-exact parity vs C++ AWE32Emu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout upstream C++ reference
+        uses: actions/checkout@v4
+        with:
+          repository: turican0/AWE32Emu
+          path: upstream
+      - name: Build reference (86Box core, no RtAudio/NLS)
+        run: |
+          cmake -S upstream -B refbuild -DCMAKE_BUILD_TYPE=Release \
+            -DAWE32EMU_WITH_86BOX=ON -DAWE32EMU_WITH_RTAUDIO=OFF -DAWE32EMU_NLS=OFF
+          cmake --build refbuild -j"$(nproc)"
+          find refbuild -maxdepth 2 -type f -name AWE32Emu -perm -u+x | head -1 > ref_path.txt
+          test -s ref_path.txt
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build headless port
+        run: cargo build --release --locked --no-default-features
+      - name: Run parity matrix
+        run: |
+          python3 tools/gen_fixtures.py "$RUNNER_TEMP/fx"
+          sh tools/parity.sh "$PWD/$(cat ref_path.txt)" "$PWD/target/release/awe32emu_rs" "$RUNNER_TEMP/fx"
+
+  windows-msvc:
+    name: Windows (MSVC, native)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        shell: cmd
+        run: build_windows.bat
+      - name: Tests + CLI smoke test
+        shell: bash
+        run: |
+          python tools/gen_fixtures.py fx
+          AWE_FIXTURES="$PWD/fx" cargo test --release --locked
+          ./$APP.exe --version
+          ./$APP.exe fx/song.xmi --rom fx/rom.raw --sf fx/bank.sf2 --driver win95 --wav out.wav
+          test "$(stat -c %s out.wav)" -gt 100000
+      - uses: actions/upload-artifact@v4
+        with:
+          name: awe32emu_rs_v1.0.0-windows-x86_64-msvc
+          path: awe32emu_rs_v1.0.0.exe
+          if-no-files-found: error
+
+  windows-mingw:
+    name: Windows (mingw-w64 cross from Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: mingw-w64 + CMake
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends mingw-w64 cmake ninja-build
+          # FLTK's threading needs the posix-thread variants of the mingw compilers
+          sudo update-alternatives --set x86_64-w64-mingw32-gcc /usr/bin/x86_64-w64-mingw32-gcc-posix || true
+          sudo update-alternatives --set x86_64-w64-mingw32-g++ /usr/bin/x86_64-w64-mingw32-g++-posix || true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+      - uses: Swatinem/rust-cache@v2
+      - name: Cross build
+        run: ./build_windows.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: awe32emu_rs_v1.0.0-windows-x86_64-mingw
+          path: awe32emu_rs_v1.0.0.exe
+          if-no-files-found: error
+
+  release:
+    name: GitHub release (tags v*)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, parity, windows-msvc, windows-mingw]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Package
+        run: |
+          cd dist
+          tar czf awe32emu_rs_v1.0.0-linux-x86_64.tar.gz -C awe32emu_rs_v1.0.0-linux-x86_64 awe32emu_rs_v1.0.0
+          (cd awe32emu_rs_v1.0.0-windows-x86_64-msvc && zip -q ../awe32emu_rs_v1.0.0-windows-x86_64.zip awe32emu_rs_v1.0.0.exe)
+          sha256sum *.tar.gz *.zip > SHA256SUMS
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "awe32emu_rs $GITHUB_REF_NAME" \
+            --notes-file CHANGELOG.md dist/*.tar.gz dist/*.zip dist/SHA256SUMS
