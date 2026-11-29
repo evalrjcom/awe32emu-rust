@@ -1,0 +1,26 @@
+[package]
+name = "awe32emu_rs"
+version = "1.0.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+description = "Rust + FLTK port of AWE32Emu: Sound Blaster AWE32 (EMU8000) MIDI/XMI player and renderer"
+
+[[bin]]
+name = "awe32emu_rs"
+path = "src/main.rs"
+
+[features]
+default = ["gui", "audio"]
+gui = ["dep:fltk"]
+audio = ["dep:cpal"]
+
+[dependencies]
+fltk = { version = "1.5", features = ["fltk-bundled"], optional = true }
+cpal = { version = "0.15", optional = true }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "unwind"
+strip = true
