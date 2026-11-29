@@ -22,7 +22,7 @@ cpal, or rendered to a 16-bit stereo 44.1 kHz WAV.
 |---|---|
 | Linux (GUI + audio) | `./build_linux.sh` |
 | Linux headless CLI | `./build_linux.sh --no-default-features` |
-| Windows, cross from Linux | `./build_windows.sh` (mingw-w64, static `.exe`) |
+| Windows, cross from Linux | `./build_windows.sh` (mingw-w64, static `.exe`; FLTK built from source via the `fltk-gui` feature) |
 | Windows, native MSVC | `build_windows.bat` |
 
 Requirements: Rust 1.80 or later, a C/C++ compiler and CMake (FLTK is built
