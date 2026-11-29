@@ -1,4 +1,4 @@
-// awe32emu_rs v1.0.0 — engine.rs
+// awe32emu_rs v1.0.1 — engine.rs
 // Session setup shared by the CLI and the FLTK GUI: wave ROM, chip start,
 // banks, DRAM upload, power-on init, conf files, WAV rendering, trace replay.
 // Follows the exact ordering of the C++ main() so output is bit-identical.
@@ -180,6 +180,11 @@ pub struct Session { pub synth: Synth, pub conf: Conf }
 
 /// Build a ready-to-play synth in the C main() order. `export` (if set) runs
 /// right after the banks load and returns early with `Ok(None)`.
+/// Shown (log + GUI prompt) when playback would start with zero banks.
+pub const NO_BANK_WARNING: &str = "Warning: no bank loaded - every note will play a built-in test sine. \
+The wave ROM holds samples only; add a bank that maps them: SYNTHGM.SBK (GUI '+', CLI --sf) \
+or 1mgm.sf2 (GUI '+R', CLI --rombank); for DOS games SBAWE32.MDI with driver dos.";
+
 pub fn build_session(o: &Options, export: Option<&str>, log: &mut dyn FnMut(&str)) -> Result<Option<Session>, String> {
     let mut conf = Conf::default();
     let mut master = o.master_volume;
@@ -238,8 +243,25 @@ pub fn build_session(o: &Options, export: Option<&str>, log: &mut dyn FnMut(&str
     log(&format!("Copied {n} DRAM samples into the 86box chip."));
     if !o.replay { synth.core().power_on_init(); }
     log(&format!("Driver: {}", o.driver.name()));
-    if synth.substitute_voice_possible() {
-        log("Note: no bank covers bank 0/program 0 fully; the C build would render substitute voices with its own float core (not ported).");
+    // v1.0.1: diagnose the most common setup mistake up front. A wave ROM
+    // holds raw samples only; without a bank mapping presets onto them every
+    // note falls back to the built-in test sine (sounds like beeps).
+    let rom_loaded = !synth.core_ref().rom().is_empty();
+    if synth.bank_count() == 0 {
+        log(NO_BANK_WARNING);
+    } else {
+        let any_rom_bank = (0..synth.bank_count()).any(|i| {
+            let bk = synth.bank_at(i);
+            bk.samples_in_rom || bk.samples.iter().any(|s| s.in_rom)
+        });
+        if rom_loaded && !any_rom_bank {
+            log("Note: no loaded bank uses ROM samples, so the wave ROM is unused. For General MIDI add SYNTHGM.SBK (+ / --sf) or 1mgm.sf2 (+R / --rombank).");
+        }
+        if synth.substitute_voice_possible() {
+            // Audio always comes from the 86Box chip (same as the C build);
+            // notes no bank covers play the built-in test sine.
+            log("Note: no bank covers every note of bank 0 / program 0; notes it does not cover play the built-in test sine.");
+        }
     }
     if o.debug_voices > 0 { synth.set_voice_debug(o.debug_voices); }
     synth.set_channel_mask(o.channel_mask);

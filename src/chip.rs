@@ -1,4 +1,4 @@
-//! awe32emu_rs v1.0.0 — chip.rs
+//! awe32emu_rs v1.0.1 — chip.rs
 //! EMU8000 core: Rust port of 86Box `snd_emu8k.c` with the AWE32Emu
 //! corrections (FILTER_CHAMBERLIN, RESAMPLER_BSPLINE4, REVERB_FITTED).
 //! GPL-2.0-or-later (derived from 86Box and AWE32Emu).

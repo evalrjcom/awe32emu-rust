@@ -1,4 +1,4 @@
-//! awe32emu_rs v1.0.0 — tables.rs (generated from Awe32Curves.h / Awe32InitArrays.h)
+//! awe32emu_rs v1.0.1 — tables.rs (generated from Awe32Curves.h / Awe32InitArrays.h)
 #![allow(dead_code)]
 pub const K_EXPRESSION_DB: [u8; 128] = [
     127, 108, 98, 90, 84, 80, 75, 72, 69, 66, 64, 61,

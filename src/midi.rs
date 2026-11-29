@@ -1,4 +1,4 @@
-// awe32emu_rs v1.0.0 — midi.rs
+// awe32emu_rs v1.0.1 — midi.rs
 // Standard MIDI File and XMI (Miles AIL) loaders plus the frame-accurate
 // sequencer (port of MidiFile.cpp, XmiFile.cpp and Sequencer.cpp).
 // All parsing is bounds-checked; damaged tracks stop parsing instead of
