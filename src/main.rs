@@ -16,7 +16,7 @@ mod synth;
 mod tables;
 #[cfg(feature = "audio")]
 mod audio;
-#[cfg(feature = "gui")]
+#[cfg(feature = "fltk-gui")]
 mod gui;
 
 use engine::{BankArg, Options};
@@ -204,9 +204,9 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
     let want_gui = args.len() < 2 || args.iter().any(|a| a == "--gui");
     if want_gui {
-        #[cfg(feature = "gui")]
+        #[cfg(feature = "fltk-gui")]
         { gui::run(); return ExitCode::SUCCESS; }
-        #[cfg(not(feature = "gui"))]
+        #[cfg(not(feature = "fltk-gui"))]
         { usage(); return ExitCode::from(1); }
     }
     run_cli(args)

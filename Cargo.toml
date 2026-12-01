@@ -11,11 +11,15 @@ path = "src/main.rs"
 
 [features]
 default = ["gui", "audio"]
-gui = ["dep:fltk"]
+# gui = FLTK GUI using prebuilt FLTK libs (fast; Linux, Windows MSVC)
+gui = ["fltk-gui", "fltk/fltk-bundled"]
+# fltk-gui = FLTK GUI built from the vendored FLTK sources with CMake
+# (needed for the mingw-w64 cross build: the prebuilt mingw libs expect UCRT)
+fltk-gui = ["dep:fltk"]
 audio = ["dep:cpal"]
 
 [dependencies]
-fltk = { version = "1.5", features = ["fltk-bundled"], optional = true }
+fltk = { version = "1.5", optional = true }
 cpal = { version = "0.15", optional = true }
 
 [profile.release]
