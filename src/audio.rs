@@ -1,4 +1,4 @@
-// awe32emu_rs v1.0.0 — audio.rs
+// awe32emu_rs v1.0.1 — audio.rs
 // Live output through cpal. The renderer pushes 1024-frame blocks into a
 // bounded channel (back-pressure = real-time pacing); the device callback
 // drains it, converting to the device format and resampling linearly if the

@@ -1,4 +1,4 @@
-# awe32emu_rs v1.0.0 — CI: build, test, fuzz, parity with the C++ reference,
+# awe32emu_rs v1.0.1 — CI: build, test, fuzz, parity with the C++ reference,
 # Windows builds, and release artifacts on version tags (v*).
 name: CI
 
@@ -18,7 +18,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  APP: awe32emu_rs_v1.0.0
+  APP: awe32emu_rs_v1.0.1
 
 jobs:
   linux:
@@ -58,8 +58,8 @@ jobs:
           test "$(stat -c %s "$RUNNER_TEMP/out.wav")" -gt 100000
       - uses: actions/upload-artifact@v4
         with:
-          name: awe32emu_rs_v1.0.0-linux-x86_64
-          path: awe32emu_rs_v1.0.0
+          name: awe32emu_rs_v1.0.1-linux-x86_64
+          path: awe32emu_rs_v1.0.1
           if-no-files-found: error
 
   parity:
@@ -110,8 +110,8 @@ jobs:
           test "$(stat -c %s out.wav)" -gt 100000
       - uses: actions/upload-artifact@v4
         with:
-          name: awe32emu_rs_v1.0.0-windows-x86_64-msvc
-          path: awe32emu_rs_v1.0.0.exe
+          name: awe32emu_rs_v1.0.1-windows-x86_64-msvc
+          path: awe32emu_rs_v1.0.1.exe
           if-no-files-found: error
 
   windows-mingw:
@@ -135,8 +135,8 @@ jobs:
         run: ./build_windows.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: awe32emu_rs_v1.0.0-windows-x86_64-mingw
-          path: awe32emu_rs_v1.0.0.exe
+          name: awe32emu_rs_v1.0.1-windows-x86_64-mingw
+          path: awe32emu_rs_v1.0.1.exe
           if-no-files-found: error
 
   release:
@@ -154,8 +154,8 @@ jobs:
       - name: Package
         run: |
           cd dist
-          tar czf awe32emu_rs_v1.0.0-linux-x86_64.tar.gz -C awe32emu_rs_v1.0.0-linux-x86_64 awe32emu_rs_v1.0.0
-          (cd awe32emu_rs_v1.0.0-windows-x86_64-msvc && zip -q ../awe32emu_rs_v1.0.0-windows-x86_64.zip awe32emu_rs_v1.0.0.exe)
+          tar czf awe32emu_rs_v1.0.1-linux-x86_64.tar.gz -C awe32emu_rs_v1.0.1-linux-x86_64 awe32emu_rs_v1.0.1
+          (cd awe32emu_rs_v1.0.1-windows-x86_64-msvc && zip -q ../awe32emu_rs_v1.0.1-windows-x86_64.zip awe32emu_rs_v1.0.1.exe)
           sha256sum *.tar.gz *.zip > SHA256SUMS
       - name: Publish
         env:

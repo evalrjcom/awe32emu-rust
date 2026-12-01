@@ -1,4 +1,4 @@
-// awe32emu_rs v1.0.0 — gui.rs
+// awe32emu_rs v1.0.1 — gui.rs
 // FLTK front end. All synthesis runs on one worker thread; the UI thread only
 // receives messages over an fltk channel (log lines, progress, done), so the
 // window never blocks. Stop is a shared AtomicBool checked once per block.
@@ -163,12 +163,18 @@ pub fn run() {
             }
             let opts = collect();
             let song_path = song.value().trim().to_string();
+            if !matches!(job, Job::Export) && song_path.is_empty() { dialog::alert_default("Choose a song first."); return; }
+            // v1.0.1: validate before any file picker; a ROM alone gives only test-sine beeps; ask before playing.
+            if !matches!(job, Job::Export) && opts.banks.is_empty() {
+                let msg = format!("{}\n\nContinue anyway?", engine::NO_BANK_WARNING.trim_start_matches("Warning: "));
+                // choice2_default: 0 = first button; None = dialog closed.
+                if dialog::choice2_default(&msg, "Cancel", "Continue", "") != Some(1) { return; }
+            }
             let out = match job {
                 Job::Render => match pick("Render to WAV", "*.wav", true) { Some(p) => Some(p), None => return },
                 Job::Export => match pick("Export SF2", "*.sf2", true) { Some(p) => Some(p), None => return },
                 Job::Play => None,
             };
-            if !matches!(job, Job::Export) && song_path.is_empty() { dialog::alert_default("Choose a song first."); return; }
             cancel.store(false, Ordering::SeqCst);
             let cancel = cancel.clone();
             *worker = Some(std::thread::spawn(move || {

@@ -1,6 +1,6 @@
 [package]
 name = "awe32emu_rs"
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 license = "GPL-2.0-or-later"
 description = "Rust + FLTK port of AWE32Emu: Sound Blaster AWE32 (EMU8000) MIDI/XMI player and renderer"

@@ -1,4 +1,4 @@
-//! awe32emu_rs v1.0.0 — core.rs
+//! awe32emu_rs v1.0.1 — core.rs
 //! Driver-side view of the EMU8000 (port of AWE32Emu `Emu8000Core` as used
 //! with the 86Box chip): register mirror, the exact pointer/data port write
 //! protocol, power-on init sequence, port trace, and the DRAM staging area.

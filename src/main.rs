@@ -1,4 +1,4 @@
-// awe32emu_rs v1.0.0 — main.rs
+// awe32emu_rs v1.0.1 — main.rs
 // Rust + FLTK port of AWE32Emu (Sound Blaster AWE32 / EMU8000 MIDI & XMI player).
 // CLI compatible with the C++ AWE32Emu; without arguments (or with --gui)
 // the FLTK front end starts.
@@ -22,7 +22,7 @@ mod gui;
 use engine::{BankArg, Options};
 use std::process::ExitCode;
 
-/// Single source of truth: Cargo.toml `version` (1.0.0).
+/// Single source of truth: Cargo.toml `version` (1.0.1).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// println! that ignores EPIPE instead of panicking (CLI output piped to `head`).

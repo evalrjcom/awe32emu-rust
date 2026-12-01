@@ -1,4 +1,4 @@
-// awe32emu_rs v1.0.0 — synth.rs
+// awe32emu_rs v1.0.1 — synth.rs
 // Port of Synth.cpp: the AWE32 driver layer (voice allocation, note on/off,
 // controllers) for the DOS MDI, SDK and Win95 VxD driver variants.
 // All register arithmetic keeps the C integer widths (u16/u32 wrap, i32 trunc).
@@ -1069,9 +1069,10 @@ impl Synth {
         self.refresh_channel(channel);
     }
 
-    /// Win95 only: the C build renders its own float core for substitute
-    /// voices when no loaded bank covers bank 0 / program 0 completely.
-    /// That core is not ported; the caller reports this as a deviation.
+    /// Win95 only: true when no loaded bank covers bank 0 / program 0
+    /// completely, so some notes may use the substitute (test-sine) voice.
+    /// Audio still comes from the 86Box chip, exactly as in the C build
+    /// (its float core there only tracks voice state for allocation).
     pub fn substitute_voice_possible(&self) -> bool {
         if self.drv() != Driver::Win95 { return false; }
         !self.banks.iter().any(|lb| lb.bank.covers_all(0, 0))

@@ -1,4 +1,4 @@
-# awe32emu_rs v1.0.0 — Usage
+# awe32emu_rs v1.0.1 — Usage
 
 ```
 awe32emu_rs <file.mid|file.xmi> [options]
@@ -56,6 +56,9 @@ trigger_mute 1    # CC119 value 0 also sends CC11 = 0
    * **+R** adds a bank that describes the ROM.
    * For each bank you are asked for an optional MIDI bank number, the same as `@N` on the command line.
    * **-** removes the selected bank.
+   * Load at least one bank. With only a ROM, every note plays a test sine.
+     For General MIDI, add `SYNTHGM.SBK` with **+** or `1mgm.sf2` with **+R**.
+     The GUI asks before Play or Render if the list is empty.
 3. Pick the driver, the RAM size, the master volume and the channels.
 4. Choose what to do:
    * **Play** plays live.

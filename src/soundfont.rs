@@ -1,4 +1,4 @@
-//! awe32emu_rs v1.0.0 — soundfont.rs
+//! awe32emu_rs v1.0.1 — soundfont.rs
 //! SoundFont 1 (.SBK), SoundFont 2 (.SF2) and SBAWE32.MDI loader, preset
 //! selection and conversion of generators to EMU8000 register values.
 //! Port of AWE32Emu `SoundFont.cpp`. All chunk/table reads are bounds-checked

@@ -1,4 +1,4 @@
-# awe32emu_rs v1.0.0
+# awe32emu_rs v1.0.1
 
 A Rust + FLTK port of **AWE32Emu**, an emulator of the Sound Blaster AWE32's
 music synthesis: the **EMU8000** chip together with the logic of Creative's
@@ -34,18 +34,18 @@ development headers. Live audio on Linux needs `libasound2-dev`.
 
 ```sh
 # GUI (also starts when run with no arguments)
-./awe32emu_rs_v1.0.0 --gui
+./awe32emu_rs_v1.0.1 --gui
 
 # render a DOS game tune with the game's driver family and bank
-./awe32emu_rs_v1.0.0 song.xmi --rom awe32.raw --sf SBAWE32.MDI --sf BULLFROG.SBK \
+./awe32emu_rs_v1.0.1 song.xmi --rom awe32.raw --sf SBAWE32.MDI --sf BULLFROG.SBK \
     --driver dos --conf game.conf --wav out.wav
 
 # play a General MIDI file live through the Windows 95 driver logic
-./awe32emu_rs_v1.0.0 song.mid --rom awe32.raw --rombank 1mgm.sf2 --driver win95
+./awe32emu_rs_v1.0.1 song.mid --rom awe32.raw --rombank 1mgm.sf2 --driver win95
 ```
 
 The full option reference is in
-[USAGE_awe32emu_rs_v1.0.0.md](USAGE_awe32emu_rs_v1.0.0.md).
+[USAGE_awe32emu_rs_v1.0.1.md](USAGE_awe32emu_rs_v1.0.1.md).
 
 ## Data you supply
 
@@ -53,6 +53,18 @@ Creative's wave ROM (`--rom`, a 1 MB dump of the card) and its banks
 (`SBAWE32.MDI`, `.SBK`, `1mgm.sf2`) are **not included**, and the tests
 never use them. `tools/gen_fixtures.py` writes a synthetic ROM, banks and
 songs for testing.
+
+### Only beeps? Add a bank
+
+The wave ROM holds raw samples only. A **bank** says which instrument
+lives where, and with a ROM alone every note plays a built-in test sine.
+For General MIDI, load one of these:
+
+* `SYNTHGM.SBK` from the AWE32 driver disk: GUI **+**, CLI `--sf SYNTHGM.SBK`.
+* `1mgm.sf2`, a description of the ROM: GUI **+R**, CLI `--rombank 1mgm.sf2`.
+* For DOS game music, `SBAWE32.MDI` with driver **dos**.
+
+From v1.0.1 the log warns about this, and the GUI asks before playing.
 
 ## Architecture
 
@@ -79,9 +91,10 @@ audio.rs    cpal output with a bounded queue, linear resampling fallback
   case. This port runs the 86Box core with an empty ROM, so RAM banks play
   but ROM samples are silent. A warning is printed.
 * **Win95 driver, partial bank 0 / program 0.** When no loaded bank covers
-  bank 0 / program 0 completely, the C++ program renders the Win95
-  driver's substitute voices with its float core. This port prints a note
-  and renders through the chip.
+  bank 0 / program 0 completely, the Win95 driver may use substitute
+  voices. Both programs render them through the 86Box chip. The C++
+  program's float core only tracks voice state there, and this port
+  tracks it from the register writes instead.
 * **Live output.** Live output goes through cpal: WASAPI on Windows, ALSA
   on Linux, CoreAudio on macOS. `--audio null` plays in real time with no
   sound. The RtAudio, winmm and BASS back ends are not ported.

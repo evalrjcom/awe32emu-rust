@@ -1,5 +1,15 @@
 awe32emu_rs changelog
 =====================
+v1.0.1 (2026-11-29)
+  - Fix: a clear warning when playback starts with no bank loaded. A wave
+    ROM holds raw samples only; without SYNTHGM.SBK / 1mgm.sf2 /
+    SBAWE32.MDI every note played the built-in test sine with no
+    explanation. The GUI now asks before Play / Render WAV in that case.
+  - New note when a ROM is loaded but no bank uses ROM samples.
+  - Corrected the misleading "the C build would render substitute voices
+    with its own float core" note: audio comes from the 86Box chip in both
+    builds; uncovered notes play the test sine.
+  - GUI: song / bank checks now run before the save-file picker.
 v1.0.0 (2026-11-29)
   - Initial Rust + FLTK port of AWE32Emu (C++), GPL-2.0-or-later.
   - 86Box snd_emu8k.c chip core ported to safe Rust (Chamberlin filter,
