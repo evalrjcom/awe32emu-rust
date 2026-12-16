@@ -1,4 +1,4 @@
-// awe32emu_rs v1.0.1 — main.rs
+// awe32emu_rs v1.0.2 — main.rs
 // Rust + FLTK port of AWE32Emu (Sound Blaster AWE32 / EMU8000 MIDI & XMI player).
 // CLI compatible with the C++ AWE32Emu; without arguments (or with --gui)
 // the FLTK front end starts.
@@ -22,7 +22,7 @@ mod gui;
 use engine::{BankArg, Options};
 use std::process::ExitCode;
 
-/// Single source of truth: Cargo.toml `version` (1.0.1).
+/// Single source of truth: Cargo.toml `version` (1.0.2).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// println! that ignores EPIPE instead of panicking (CLI output piped to `head`).
@@ -71,6 +71,9 @@ const IGNORED_WITH_ARG: &[&str] = &["--interp", "--reverb", "--chorus", "--rev-r
     "--resonance-db", "--resonance-curve", "--sinc-taps", "--hold-scale", "--decay-scale", "--attack-scale",
     "--cutoff-map", "--filter-mode", "--pan", "--loop-wrap", "--eq", "--filter-poles"];
 
+const KNOWN_WITH_ARG: &[&str] = &["--sf", "--sbk", "--rombank", "--tracks", "--debug-voices", "--rom", "--wav", "--audio",
+    "--trace", "--replay", "--export-sf2", "--master-volume", "--dump-notes", "--conf", "--ram", "--chip", "--driver"];
+
 fn run_cli(args: Vec<String>) -> ExitCode {
     let mut o = Options::default();
     let (mut input, mut wav, mut audio, mut replay, mut export) = (None::<String>, None::<String>, None::<String>, None::<String>, None::<String>);
@@ -110,6 +113,13 @@ fn run_cli(args: Vec<String>) -> ExitCode {
             "--version" => { say!("{APP_NAME} (version {VERSION})"); return ExitCode::SUCCESS; }
             "--changelog" => { { use std::io::Write; let _ = std::io::stdout().write_all(CHANGELOG.as_bytes()); }; return ExitCode::SUCCESS; }
             x if IGNORED_WITH_ARG.contains(&x) && has => { i += 1; eprintln!("Warning: {x} applies to the 'ours' core only; ignored."); }
+            // v1.0.2: a known option without its value (`--wav` last) or a typo such as `--wvav`
+            // used to be taken as the song / ignored, ending in live playback or a confusing error.
+            x if x.starts_with("--") => {
+                if KNOWN_WITH_ARG.contains(&x) || IGNORED_WITH_ARG.contains(&x) { eprintln!("Option {x} needs a value."); }
+                else { eprintln!("Unknown option '{x}'. Try --help."); }
+                return ExitCode::from(1);
+            }
             x => if input.is_none() { input = Some(x.to_string()) },
         }
         i += 1;

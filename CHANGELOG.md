@@ -1,5 +1,24 @@
 awe32emu_rs changelog
 =====================
+v1.0.2 (2026-12-16)
+  Audit release (robustness and input validation; audio output unchanged,
+  parity with the C++ reference stays byte-identical).
+  - Fix: a MIDI file with division 0 hung the renderer and filled the disk.
+  - Fix: render length is capped at 6 h; a trace with a huge frame stamp
+    (--replay) is refused instead of writing silence forever.
+  - Fix: conf files are range-checked (cc/program 0..127, bend 0..16383);
+    `cc 300 5` used to wrap to controller 44.
+  - Fix: banks larger than the chip RAM are reported (and --ram hint) rather
+    than silently cut off; oversize banks are rejected instead of allocating.
+  - Fix: crafted SF2/SBK/MDI files can no longer cause quadratic time or
+    memory (zone budget, MDI size cap, one-pass SF1 pre-emphasis).
+  - Fix: the live-audio writer did not give up when the device vanished, so
+    Stop and closing the window hung; it now times out after 3 s.
+  - Fix: unknown options (`--wvav`) and options missing their value are
+    errors instead of being taken as the song or ignored.
+  - Fix: atoi read "000000000005" as 0; ROM read is bounded; trace and
+    note-dump files are closed on cancel/error; a GUI cancel says "Stopped."
+  - Perf: WAV writer reuses one buffer.
 v1.0.1 (2026-11-29)
   - Fix: a clear warning when playback starts with no bank loaded. A wave
     ROM holds raw samples only; without SYNTHGM.SBK / 1mgm.sf2 /

@@ -1,9 +1,11 @@
-// awe32emu_rs v1.0.1 — synth.rs
+// awe32emu_rs v1.0.2 — synth.rs
 // Port of Synth.cpp: the AWE32 driver layer (voice allocation, note on/off,
 // controllers) for the DOS MDI, SDK and Win95 VxD driver variants.
 // All register arithmetic keeps the C integer widths (u16/u32 wrap, i32 trunc).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+/// Largest DRAM staging area: 28 MB of 16-bit samples.
+const MAX_STAGED_SAMPLES: usize = 0x7000 * 512 + 0x1000;
 use crate::core::{reg, Emu8000Core, DCYSUSV_OFF, DCYSUSV_RELEASE, DRAM_OFFSET};
 use crate::soundfont::{self, gen, Bank, Region, Version, VoiceParams, K_ATTEN_DB_PER_STEP};
 use crate::tables::{compute_attenuation, velocity_db, volume_target, Driver, K_CHANNEL_VOLUME_DB, K_EXPRESSION_DB};
@@ -256,6 +258,9 @@ impl Synth {
         if !samples_in_rom && !bank.sample_data.is_empty() {
             let offset = (dram_base - DRAM_OFFSET) as usize;
             let needed = offset + bank.sample_data.len() + 8;
+            // v1.0.2: the chip has at most 28 MB (14.7 M samples); a bigger staging
+            // buffer only wasted memory (several 512 MB banks could exhaust it).
+            if needed > MAX_STAGED_SAMPLES { return Err("the bank's sample data does not fit in the chip's 28 MB of sample RAM".into()); }
             let d = self.core.dram_mut();
             if d.len() < needed { d.resize(needed, 0); } // keeps existing contents
             d[offset..offset + bank.sample_data.len()].copy_from_slice(&bank.sample_data);
@@ -266,6 +271,9 @@ impl Synth {
                 let round = (1i32 << shift) - 1;
                 let src = &bank.sample_data;
                 let count = src.len();
+                // v1.0.2: the result for index i does not depend on the sample, so each
+                // index is filtered once; overlapping sample headers made this quadratic.
+                let mut done = vec![false; count];
                 for s in &bank.samples {
                     if s.in_rom || s.end <= s.start { continue; }
                     let (st, en) = (s.start as usize, s.end as usize);
@@ -273,6 +281,8 @@ impl Synth {
                     let first = st.min(count);
                     let last = end_excl.min(count);
                     for i in first..last {
+                        if done[i] { continue; }
+                        done[i] = true;
                         let xm = if i > 0 { src[i - 1] as i32 } else { 0 };
                         let xp = if i + 1 < count { src[i + 1] as i32 } else { 0 };
                         let num = 6 * src[i] as i32 - xm - xp;
@@ -281,7 +291,7 @@ impl Synth {
                     }
                 }
             }
-            self.next_dram_base = self.next_dram_base.wrapping_add(bank.sample_data.len() as u32 + 8);
+            self.next_dram_base = self.next_dram_base.saturating_add(bank.sample_data.len() as u32 + 8);
         }
         self.banks.push(LoadedBank { bank, dram_base });
         Ok(())

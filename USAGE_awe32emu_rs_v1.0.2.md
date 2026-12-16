@@ -1,4 +1,4 @@
-# awe32emu_rs v1.0.1 — Usage
+# awe32emu_rs v1.0.2 — Usage
 
 ```
 awe32emu_rs <file.mid|file.xmi> [options]
