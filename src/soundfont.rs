@@ -1,4 +1,4 @@
-//! awe32emu_rs v1.0.1 — soundfont.rs
+//! awe32emu_rs v1.0.2 — soundfont.rs
 //! SoundFont 1 (.SBK), SoundFont 2 (.SF2) and SBAWE32.MDI loader, preset
 //! selection and conversion of generators to EMU8000 register values.
 //! Port of AWE32Emu `SoundFont.cpp`. All chunk/table reads are bounds-checked
@@ -421,6 +421,11 @@ fn build_sbk_from_mdi(d: &[u8], unmapped: &mut i32) -> Result<Vec<u8>, String> {
 
 // ------------------------------------------------------------------- loading
 const MAX_BANK_BYTES: u64 = 512 * 1024 * 1024;
+/// v1.0.2: SBAWE32.MDI is well under 1 MB; the table scan below is O(n^2) on adversarial input.
+const MAX_MDI_BYTES: usize = 32 << 20;
+/// v1.0.2: budget of zone (bag) visits per bank. Every preset may point at the
+/// whole bag table, so a crafted file made loading quadratic in time and memory.
+const MAX_ZONE_VISITS: usize = 1_000_000;
 
 pub fn load(path: &str) -> Result<Bank, String> {
     let meta = std::fs::metadata(path).map_err(|e| format!("Cannot open file: {}: {}", path, e))?;
@@ -431,6 +436,7 @@ pub fn load(path: &str) -> Result<Bank, String> {
 
 pub fn load_bytes(mut buf: Vec<u8>, path: &str) -> Result<Bank, String> {
     if buf.len() >= 7 && &buf[..7] == b"AIL3MDI" {
+        if buf.len() > MAX_MDI_BYTES { return Err(format!("{path}: MDI file too large")); }
         let mut unmapped = 0;
         let riff = build_sbk_from_mdi(&buf, &mut unmapped)?;
         if unmapped != 0 {
@@ -493,12 +499,15 @@ pub fn load_bytes(mut buf: Vec<u8>, path: &str) -> Result<Bank, String> {
         return Err("One of the chunks phdr/pbag/pgen/inst/ibag/igen is missing".into());
     };
     let buf_ref = &buf;
+    let visits = std::cell::Cell::new(0usize);
     let read_zones = |bag: Chunk, gn: Chunk, b_first: usize, b_last: usize, terminator: usize,
                       global: &mut GenSet, zones: &mut Vec<Zone>| {
         let n_gen = gn.size / 4;
         let n_bag = bag.size / 4;
         for b in b_first..b_last.min(n_bag.saturating_sub(1)).max(b_first) {
-            if b + 1 >= n_bag + 1 { break; }
+            if b + 1 > n_bag { break; }
+            visits.set(visits.get() + 1);
+            if visits.get() > MAX_ZONE_VISITS { break; }
             let g0 = rd_u16(buf_ref, bag.offset + b * 4) as usize;
             let g1 = rd_u16(buf_ref, bag.offset + (b + 1) * 4) as usize;
             let mut z = Zone::default();
@@ -551,6 +560,7 @@ pub fn load_bytes(mut buf: Vec<u8>, path: &str) -> Result<Bank, String> {
         read_zones(pbag, pgen, b0, b1, gen::INSTRUMENT, &mut pr.global, &mut pr.zones);
         presets.push(pr);
     }
+    if visits.get() > MAX_ZONE_VISITS { return Err("bank has an implausible number of zones (corrupt or hostile file)".into()); }
     Ok(Bank { version, name, rom_name, samples_in_rom: false, sample_data, samples, instruments, presets })
 }
 
