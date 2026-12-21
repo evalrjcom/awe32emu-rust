@@ -1,4 +1,4 @@
-// awe32emu_rs v1.0.1 — audio.rs
+// awe32emu_rs v1.0.2 — audio.rs
 // Live output through cpal. The renderer pushes 1024-frame blocks into a
 // bounded channel (back-pressure = real-time pacing); the device callback
 // drains it, converting to the device format and resampling linearly if the
@@ -10,8 +10,10 @@
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{SampleFormat, Stream};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
-use std::time::Duration;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 /// Queue depth in blocks (~93 ms at 1024 frames): low latency, no starvation.
 const QUEUE_BLOCKS: usize = 4;
@@ -19,6 +21,7 @@ const QUEUE_BLOCKS: usize = 4;
 pub struct AudioOut {
     tx: Option<SyncSender<Vec<i16>>>,
     stream: Option<Stream>,
+    failed: Arc<AtomicBool>, // set by the stream error callback (device unplugged...)
 }
 
 /// Pull side: holds the current block and a fractional read position.
@@ -76,21 +79,23 @@ impl AudioOut {
         let ch = sc.channels as usize;
         let step = rate as f64 / sc.sample_rate.0 as f64;
         let mut feed = Feeder { rx, cur: Vec::new(), pos: 0.0, step };
-        let err = |e| eprintln!("audio stream error: {e}");
+        let failed = Arc::new(AtomicBool::new(false));
+        let f2 = failed.clone();
+        let err = move |e| { eprintln!("audio stream error: {e}"); f2.store(true, Ordering::SeqCst); };
         let stream = match fmt {
             SampleFormat::F32 => dev.build_output_stream(&sc, move |out: &mut [f32], _| {
                 for f in out.chunks_mut(ch) { let (l, r) = feed.frame(); put(f, l, r, |x| x); }
-            }, err, None),
+            }, err.clone(), None),
             SampleFormat::I16 => dev.build_output_stream(&sc, move |out: &mut [i16], _| {
                 for f in out.chunks_mut(ch) { let (l, r) = feed.frame(); put(f, l, r, |x| (x * 32767.0).clamp(-32768.0, 32767.0) as i16); }
-            }, err, None),
+            }, err.clone(), None),
             SampleFormat::U16 => dev.build_output_stream(&sc, move |out: &mut [u16], _| {
                 for f in out.chunks_mut(ch) { let (l, r) = feed.frame(); put(f, l, r, |x| ((x * 32767.0) + 32768.0).clamp(0.0, 65535.0) as u16); }
             }, err, None),
             other => return Err(format!("unsupported device sample format {other:?}")),
         }.map_err(|e| e.to_string())?;
         stream.play().map_err(|e| e.to_string())?;
-        Ok(AudioOut { tx: Some(tx), stream: Some(stream) })
+        Ok(AudioOut { tx: Some(tx), stream: Some(stream), failed })
     }
 
     /// Queue one block; blocks while the queue is full (paces the renderer).
@@ -98,10 +103,16 @@ impl AudioOut {
     pub fn write(&self, block: &[i16]) -> bool {
         let Some(tx) = &self.tx else { return false };
         let mut v = block.to_vec();
+        // v1.0.2: a device that stops pulling (unplugged, stream error) left this loop
+        // spinning forever, so Stop and closing the GUI window hung. Give up after 3 s.
+        let deadline = Instant::now() + Duration::from_secs(3);
         loop {
             match tx.try_send(v) {
                 Ok(()) => return true,
-                Err(TrySendError::Full(b)) => { v = b; std::thread::sleep(Duration::from_millis(5)); }
+                Err(TrySendError::Full(b)) => {
+                    if self.failed.load(Ordering::SeqCst) || Instant::now() > deadline { return false; }
+                    v = b; std::thread::sleep(Duration::from_millis(5));
+                }
                 Err(TrySendError::Disconnected(_)) => return false,
             }
         }
@@ -110,7 +121,7 @@ impl AudioOut {
     /// Let the queued audio drain, then stop the stream.
     pub fn close(mut self) {
         self.tx.take();
-        std::thread::sleep(Duration::from_millis(150));
+        std::thread::sleep(Duration::from_millis(300)); // queue (~93 ms) + current block + device buffer
         self.stream.take();
     }
 }
