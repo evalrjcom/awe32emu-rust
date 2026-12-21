@@ -1,4 +1,4 @@
-// awe32emu_rs v1.0.2 — engine.rs
+// awe32emu_rs v1.1.0 — engine.rs
 // Session setup shared by the CLI and the FLTK GUI: wave ROM, chip start,
 // banks, DRAM upload, power-on init, conf files, WAV rendering, trace replay.
 // Follows the exact ordering of the C++ main() so output is bit-identical.
@@ -15,7 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub const SAMPLE_RATE: u32 = 44100;
 pub const FRAMES_PER_BUFFER: usize = 1024;
 pub const TAIL_SECONDS: f64 = 1.5;
-/// v1.0.2: hard cap on rendered length (6 h = 3.8 GB of 16-bit stereo, just
+/// v1.1.0: hard cap on rendered length (6 h = 3.8 GB of 16-bit stereo, just
 /// under the 4 GB RIFF limit). A crafted song/trace with an absurd tick or
 /// frame stamp used to write silence until the disk was full.
 pub const MAX_RENDER_FRAMES: u64 = 6 * 3600 * SAMPLE_RATE as u64;
@@ -76,7 +76,7 @@ pub struct Conf { pub msgs: Vec<ConfMsg>, pub master: Option<i32>, pub trigger_m
 /// Parse a channel conf file (`cc N V`, `program N`, `bend V`, `trigger_mute 0|1`, `master_volume N`).
 pub fn load_conf(path: &str) -> Result<Conf, String> {
     let f = File::open(path).map_err(|_| format!("cannot open '{path}'"))?;
-    // v1.0.2: bound the size (a conf is a few lines) so `.lines()` cannot buffer a huge file
+    // v1.1.0: bound the size (a conf is a few lines) so `.lines()` cannot buffer a huge file
     if f.metadata().map(|m| m.len() > MAX_CONF_BYTES).unwrap_or(false) { return Err(format!("'{path}' is too large for a conf file")); }
     let mut c = Conf::default();
     for (i, line) in BufReader::new(f).lines().enumerate() {
@@ -87,7 +87,7 @@ pub fn load_conf(path: &str) -> Result<Conf, String> {
         let Some(word) = it.next() else { continue };
         let mut num = || it.next().and_then(|s| s.parse::<i32>().ok());
         match word {
-            // v1.0.2: values were cast with `as u8` / `as i16`, so `cc 300 5` silently
+            // v1.1.0: values were cast with `as u8` / `as i16`, so `cc 300 5` silently
             // became controller 44 and `bend 99999999` wrapped. Reject out-of-range input.
             "cc" => match (num(), num()) {
                 (Some(a), Some(b)) if (0..=127).contains(&a) && (0..=127).contains(&b) => c.msgs.push(ConfMsg::Control(a, b)),
@@ -155,7 +155,7 @@ pub fn parse_tracks(list: &str) -> u16 {
 pub fn atoi(s: &str) -> i32 {
     let s = s.trim_start();
     let (neg, rest) = match s.as_bytes().first() { Some(b'-') => (true, &s[1..]), Some(b'+') => (false, &s[1..]), _ => (false, s) };
-    // v1.0.2: skip leading zeros first; `take(10)` used to read "0000000000005" as 0 (C gives 5)
+    // v1.1.0: skip leading zeros first; `take(10)` used to read "0000000000005" as 0 (C gives 5)
     let digits: String = rest.trim_start_matches('0').chars().take_while(|c| c.is_ascii_digit()).take(10).collect();
     let v = digits.parse::<i64>().unwrap_or(0);
     (if neg { -v } else { v }).clamp(i32::MIN as i64, i32::MAX as i64) as i32
@@ -264,14 +264,14 @@ pub fn build_session(o: &Options, export: Option<&str>, log: &mut dyn FnMut(&str
     let staged = synth.core_ref().dram().len();
     let n = synth.core().copy_dram_to_chip();
     log(&format!("Copied {n} DRAM samples into the 86box chip."));
-    // v1.0.2: bank samples beyond the chip RAM were dropped without a word (notes played silence)
+    // v1.1.0: bank samples beyond the chip RAM were dropped without a word (notes played silence)
     if n < staged {
         log(&format!("Warning: the banks need {} KB of sample RAM but the chip has {} KB; the rest is cut off. Raise --ram (GUI: RAM KB, max 28672).",
             staged.div_ceil(512), n.div_ceil(512)));
     }
     if !o.replay { synth.core().power_on_init(); }
     log(&format!("Driver: {}", o.driver.name()));
-    // v1.0.2: diagnose the most common setup mistake up front. A wave ROM
+    // v1.1.0: diagnose the most common setup mistake up front. A wave ROM
     // holds raw samples only; without a bank mapping presets onto them every
     // note falls back to the built-in test sine (sounds like beeps).
     let rom_loaded = !synth.core_ref().rom().is_empty();
@@ -316,11 +316,11 @@ pub fn build_session(o: &Options, export: Option<&str>, log: &mut dyn FnMut(&str
     Ok(Some(Session { synth, conf }))
 }
 
-/// Progress callback: (events done, total events). Return false to cancel.
-pub type Progress<'a> = &'a mut dyn FnMut(usize, usize) -> bool;
+/// Progress callback: (events done, total events, seconds rendered). Return false to cancel.
+pub type Progress<'a> = &'a mut dyn FnMut(usize, usize, f64) -> bool;
 
 /// Render a song to WAV, dropping the chip latency from the start.
-/// v1.0.2: output is capped at MAX_RENDER_FRAMES, and the trace/note-dump files
+/// v1.1.0: output is capped at MAX_RENDER_FRAMES, and the trace/note-dump files
 /// are closed on every exit path (they stayed open after an error or a cancel).
 pub fn render_wav(sess: &mut Session, seq: Sequence, path: &str, cancel: &AtomicBool, progress: Progress) -> Result<(), String> {
     let r = render_wav_inner(sess, seq, path, cancel, progress);
@@ -352,7 +352,7 @@ fn render_wav_inner(sess: &mut Session, seq: Sequence, path: &str, cancel: &Atom
         sq.render_block(&mut sess.synth, &mut block, FRAMES_PER_BUFFER, SAMPLE_RATE);
         frames += FRAMES_PER_BUFFER as u64;
         emit(&block, &mut wav)?;
-        if !progress(sq.events_done(), total) { return Err("cancelled".into()); }
+        if !progress(sq.events_done(), total, sq.elapsed_secs()) { return Err("cancelled".into()); }
     }
     let tail_blocks = ((TAIL_SECONDS * SAMPLE_RATE as f64) / FRAMES_PER_BUFFER as f64) as usize + 1;
     let extra = tail_blocks + latency.div_ceil(FRAMES_PER_BUFFER);
@@ -379,7 +379,7 @@ pub fn replay_trace(sess: &mut Session, trace: &str, wav_path: &str, log: &mut d
         let (Some(t), Some(p), Some(v)) = (it.next(), it.next(), it.next()) else { continue };
         let (Ok(t), Ok(p), Ok(v)) = (t.parse::<u64>(), u32::from_str_radix(p, 16), u32::from_str_radix(v, 16)) else { continue };
         if matches!(it.next().and_then(|w| w.chars().next()), Some('b') | Some('B')) { byte_writes += 1; continue; }
-        // v1.0.2: a frame stamp like 99999999999 made the replay write silence until the disk filled
+        // v1.1.0: a frame stamp like 99999999999 made the replay write silence until the disk filled
         if t > MAX_RENDER_FRAMES { return Err(format!("the trace '{trace}' has a frame stamp beyond 6 hours ({t}); refusing to render it")); }
         // ports/values are 16-bit on the chip; larger numbers were silently truncated
         if p > 0xFFFF || v > 0xFFFF { continue; }

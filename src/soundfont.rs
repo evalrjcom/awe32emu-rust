@@ -1,4 +1,4 @@
-//! awe32emu_rs v1.0.2 — soundfont.rs
+//! awe32emu_rs v1.1.0 — soundfont.rs
 //! SoundFont 1 (.SBK), SoundFont 2 (.SF2) and SBAWE32.MDI loader, preset
 //! selection and conversion of generators to EMU8000 register values.
 //! Port of AWE32Emu `SoundFont.cpp`. All chunk/table reads are bounds-checked
@@ -421,9 +421,9 @@ fn build_sbk_from_mdi(d: &[u8], unmapped: &mut i32) -> Result<Vec<u8>, String> {
 
 // ------------------------------------------------------------------- loading
 const MAX_BANK_BYTES: u64 = 512 * 1024 * 1024;
-/// v1.0.2: SBAWE32.MDI is well under 1 MB; the table scan below is O(n^2) on adversarial input.
+/// v1.1.0: SBAWE32.MDI is well under 1 MB; the table scan below is O(n^2) on adversarial input.
 const MAX_MDI_BYTES: usize = 32 << 20;
-/// v1.0.2: budget of zone (bag) visits per bank. Every preset may point at the
+/// v1.1.0: budget of zone (bag) visits per bank. Every preset may point at the
 /// whole bag table, so a crafted file made loading quadratic in time and memory.
 const MAX_ZONE_VISITS: usize = 1_000_000;
 

@@ -1,4 +1,4 @@
-# awe32emu_rs v1.0.2 — Usage
+# awe32emu_rs v1.1.0 — Usage
 
 ```
 awe32emu_rs <file.mid|file.xmi> [options]
@@ -50,24 +50,39 @@ trigger_mute 1    # CC119 value 0 also sends CC11 = 0
 
 ## GUI
 
-1. Choose a **Song**, the **Wave ROM** and, optionally, a **Conf** file.
-2. Add banks:
-   * **+** adds a RAM bank (`.sf2`, `.sbk` or `.mdi`).
-   * **+R** adds a bank that describes the ROM.
-   * For each bank you are asked for an optional MIDI bank number, the same as `@N` on the command line.
-   * **-** removes the selected bank.
-   * Load at least one bank. With only a ROM, every note plays a test sine.
-     For General MIDI, add `SYNTHGM.SBK` with **+** or `1mgm.sf2` with **+R**.
-     The GUI asks before Play or Render if the list is empty.
-3. Pick the driver, the RAM size, the master volume and the channels.
-4. Choose what to do:
-   * **Play** plays live.
-   * **Stop** cancels whatever is running.
-   * **Render WAV…** writes a WAV file and shows progress.
-   * **Export SF2…** writes the loaded banks as one SF2 file.
+Start `awe32emu_rs` with no arguments (or `--gui`).
 
-Each job builds a fresh synth on a worker thread, so the window stays
-responsive. Log output appears in the panel at the bottom.
+![dark theme](docs/gui_dark.png)
+
+**Readiness banner.** The coloured bar at the top tells you what is missing:
+amber = something needs attention (for example a Wave ROM but no bank, which
+would only give test beeps), blue = choose a song, green = ready. Click it for
+the setup guide. The chips next to Song / Wave ROM / Conf show *found*,
+*needed*, *optional* or *not found*.
+
+**Setting up**
+1. Choose a **Song** (`.mid`, `.midi`, `.xmi`), the **Wave ROM** and, optionally, a **Conf** file.
+   You can also **drag and drop** files onto the window; they are sorted by extension.
+2. Add banks with **Add...**. A bank without samples of its own (for example `1mgm.sf2`)
+   is detected as a *ROM-description bank* automatically; File > Add ROM-description bank
+   forces it. **Double-click** a bank to load it into a different MIDI bank number
+   (same as `@N` on the command line). **Remove**, **Up** and **Down** manage the list;
+   banks are applied in order.
+3. Pick the driver, RAM size, master volume and which MIDI channels play
+   (click a channel to mute it; All / None / Invert).
+
+**Playing.** **Play** (Space), **Pause** (P) and **Stop** (Ctrl+.) control live playback;
+the bar shows elapsed / total time. **Render WAV...** writes a file with progress, and
+**Export SF2...** writes the loaded banks as one SF2 file.
+
+**Shortcuts:** Space play/stop, P pause, Ctrl+O song, Ctrl+R ROM, Ctrl+B bank,
+Ctrl+E render, Ctrl+Q quit, F1 help. File > Recent songs lists the last eight songs.
+
+**Remembered between runs:** ROM, banks, conf, driver, RAM, master volume, theme and
+window size, in `%APPDATA%\awe32emu_rs\settings.ini` (Linux: `~/.config/awe32emu_rs/`).
+Delete that file to reset. The log colours warnings amber and errors red.
+
+Each job builds a fresh synth on a worker thread, so the window stays responsive.
 
 ## Testing (developers)
 

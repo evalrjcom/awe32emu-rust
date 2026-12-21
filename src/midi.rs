@@ -1,4 +1,4 @@
-// awe32emu_rs v1.0.2 — midi.rs
+// awe32emu_rs v1.1.0 — midi.rs
 // Standard MIDI File and XMI (Miles AIL) loaders plus the frame-accurate
 // sequencer (port of MidiFile.cpp, XmiFile.cpp and Sequencer.cpp).
 // All parsing is bounds-checked; damaged tracks stop parsing instead of
@@ -31,6 +31,21 @@ impl MidiEvent {
 pub struct Sequence {
     pub events: Vec<MidiEvent>, // sorted by tick (stable)
     pub tpq: u16,
+}
+
+impl Sequence {
+    /// Length of the song in seconds, following the tempo map (used by the GUI
+    /// for the time display). Excludes the reverb tail and chip latency.
+    pub fn duration_secs(&self) -> f64 {
+        if self.tpq == 0 { return 0.0; }
+        let (mut secs, mut last, mut tempo) = (0.0f64, 0u32, 500_000u32);
+        for e in &self.events {
+            secs += (e.tick - last) as f64 * tempo.max(1) as f64 / 1e6 / self.tpq as f64;
+            last = e.tick;
+            if e.ty == EvType::TempoChange { tempo = e.tempo_us; }
+        }
+        secs
+    }
 }
 
 fn read_file(path: &str) -> Result<Vec<u8>, String> {
@@ -118,7 +133,7 @@ pub fn load_smf_bytes(buf: &[u8]) -> Result<Sequence, String> {
     let ntracks = u16::from_be_bytes([buf[10], buf[11]]);
     let division = u16::from_be_bytes([buf[12], buf[13]]);
     if division & 0x8000 != 0 { return Err("SMPTE division is not supported yet".into()); }
-    // v1.0.2: division 0 freezes the sequencer clock (ticks never advance), so
+    // v1.1.0: division 0 freezes the sequencer clock (ticks never advance), so
     // rendering never terminated and the WAV grew until the disk was full.
     if division == 0 { return Err("Invalid division 0 (ticks per quarter note) in the MThd header".into()); }
     let mut pos = 8usize.saturating_add(header_len);
@@ -222,10 +237,12 @@ pub struct Sequencer {
     cur_tick: f64,
     tempo_us: u32,
     trigger_mute: bool,
+    elapsed: f64, // seconds rendered so far
 }
 
 impl Sequencer {
-    pub fn new(seq: Sequence) -> Self { Sequencer { seq, next: 0, cur_tick: 0.0, tempo_us: 500_000, trigger_mute: false } }
+    pub fn new(seq: Sequence) -> Self { Sequencer { seq, next: 0, cur_tick: 0.0, tempo_us: 500_000, trigger_mute: false, elapsed: 0.0 } }
+    pub fn elapsed_secs(&self) -> f64 { self.elapsed }
     pub fn set_trigger_mute(&mut self, on: bool) { self.trigger_mute = on; }
     pub fn has_more_events(&self) -> bool { self.next < self.seq.events.len() }
     pub fn event_count(&self) -> usize { self.seq.events.len() }
@@ -268,6 +285,7 @@ impl Sequencer {
             synth.render_block(&mut out[f * 2..f * 2 + 2], 1);
             self.cur_tick += self.ticks_per_second() / rate as f64;
         }
+        self.elapsed += frames as f64 / rate as f64;
     }
 }
 
@@ -297,7 +315,15 @@ mod tests {
         assert!(load_smf_bytes(&f).is_err());
     }
     #[test]
-    fn smf_division_zero_rejected() { // v1.0.2: used to hang the renderer
+    fn duration_follows_tempo_map() {
+        let mk = |tick, ty| { let mut e = MidiEvent::new(tick, ty); if ty == EvType::TempoChange { e.tempo_us = 250_000; } e };
+        // 96 tpq: 96 ticks at 500000 us = 0.5 s, then tempo 250000: 96 ticks = 0.25 s
+        let s = Sequence { tpq: 96, events: vec![mk(96, EvType::NoteOn), mk(96, EvType::TempoChange), mk(192, EvType::NoteOff)] };
+        assert!((s.duration_secs() - 0.75).abs() < 1e-9);
+        assert_eq!(Sequence::default().duration_secs(), 0.0);
+    }
+    #[test]
+    fn smf_division_zero_rejected() { // v1.1.0: used to hang the renderer
         let mut f = b"MThd".to_vec();
         f.extend_from_slice(&[0, 0, 0, 6, 0, 0, 0, 1, 0, 0]);
         f.extend_from_slice(b"MTrk\0\0\0\0");

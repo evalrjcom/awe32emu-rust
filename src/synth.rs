@@ -1,4 +1,4 @@
-// awe32emu_rs v1.0.2 — synth.rs
+// awe32emu_rs v1.1.0 — synth.rs
 // Port of Synth.cpp: the AWE32 driver layer (voice allocation, note on/off,
 // controllers) for the DOS MDI, SDK and Win95 VxD driver variants.
 // All register arithmetic keeps the C integer widths (u16/u32 wrap, i32 trunc).
@@ -258,7 +258,7 @@ impl Synth {
         if !samples_in_rom && !bank.sample_data.is_empty() {
             let offset = (dram_base - DRAM_OFFSET) as usize;
             let needed = offset + bank.sample_data.len() + 8;
-            // v1.0.2: the chip has at most 28 MB (14.7 M samples); a bigger staging
+            // v1.1.0: the chip has at most 28 MB (14.7 M samples); a bigger staging
             // buffer only wasted memory (several 512 MB banks could exhaust it).
             if needed > MAX_STAGED_SAMPLES { return Err("the bank's sample data does not fit in the chip's 28 MB of sample RAM".into()); }
             let d = self.core.dram_mut();
@@ -271,7 +271,7 @@ impl Synth {
                 let round = (1i32 << shift) - 1;
                 let src = &bank.sample_data;
                 let count = src.len();
-                // v1.0.2: the result for index i does not depend on the sample, so each
+                // v1.1.0: the result for index i does not depend on the sample, so each
                 // index is filtered once; overlapping sample headers made this quadratic.
                 let mut done = vec![false; count];
                 for s in &bank.samples {
