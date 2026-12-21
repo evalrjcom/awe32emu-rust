@@ -1,4 +1,4 @@
-//! awe32emu_rs v1.0.2 — sfexport.rs
+//! awe32emu_rs v1.1.0 — sfexport.rs
 //! Export of the loaded banks (later banks override (bank, program)) as one
 //! SoundFont 2.01 file with the wave ROM samples baked in.
 //! Port of AWE32Emu `SoundFontExport.cpp`.

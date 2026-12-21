@@ -1,5 +1,22 @@
 awe32emu_rs changelog
 =====================
+v1.1.0 (2026-12-21)
+  GUI redesign (engine and audio output unchanged; parity 44/44).
+  - Resizable layout with dark (default) and light themes, menu bar and
+    keyboard shortcuts (Space, P, Ctrl+O/R/B/E, F1).
+  - Readiness banner and status chips: shows what is missing (ROM, bank,
+    song) and warns when only a ROM is loaded (test beeps).
+  - Drag and drop of songs, ROM, banks and conf files; ROM-description
+    banks are detected automatically; bank list with Remove / Up / Down
+    and double-click to change the MIDI bank number.
+  - Pause / Resume, elapsed / total time bar, render progress.
+  - Coloured log (warnings amber, errors red), bounded size, Clear button.
+  - Remembers ROM, banks, conf, driver, RAM, master, theme, window size and
+    recent songs (settings.ini; size-capped and range-checked on load).
+  - Helpful audio-device error, cancel reported as "Stopped.", setup guide
+    and changelog windows, About box.
+  - Engine: Sequence::duration_secs, Sequencer::elapsed_secs; the render
+    progress callback now also reports seconds rendered.
 v1.0.2 (2026-12-16)
   Audit release (robustness and input validation; audio output unchanged,
   parity with the C++ reference stays byte-identical).
