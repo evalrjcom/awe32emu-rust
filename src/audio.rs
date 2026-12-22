@@ -1,4 +1,4 @@
-// awe32emu_rs v1.1.0 — audio.rs
+// awe32emu_rs v1.2.0 — audio.rs
 // Live output through cpal. The renderer pushes 1024-frame blocks into a
 // bounded channel (back-pressure = real-time pacing); the device callback
 // drains it, converting to the device format and resampling linearly if the
@@ -103,7 +103,7 @@ impl AudioOut {
     pub fn write(&self, block: &[i16]) -> bool {
         let Some(tx) = &self.tx else { return false };
         let mut v = block.to_vec();
-        // v1.1.0: a device that stops pulling (unplugged, stream error) left this loop
+        // v1.0.2: a device that stops pulling (unplugged, stream error) left this loop
         // spinning forever, so Stop and closing the GUI window hung. Give up after 3 s.
         let deadline = Instant::now() + Duration::from_secs(3);
         loop {
