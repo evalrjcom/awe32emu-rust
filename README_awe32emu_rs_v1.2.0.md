@@ -1,4 +1,4 @@
-# awe32emu_rs v1.1.0
+# awe32emu_rs v1.2.0
 
 A Rust + FLTK port of **AWE32Emu**, an emulator of the Sound Blaster AWE32's
 music synthesis: the **EMU8000** chip together with the logic of Creative's
@@ -20,10 +20,11 @@ cpal, or rendered to a 16-bit stereo 44.1 kHz WAV.
 
 ![awe32emu_rs, dark theme](docs/gui_dark.png)
 
-Start it with no arguments. A banner at the top says what is still missing
-(song, Wave ROM, bank) and turns green when you can play. Drop files onto
-the window, press Space to play, and see **Help > Setup guide** (F1).
-A light theme is under **View**.
+Start it with no arguments. The header names the next step (Wave ROM, bank,
+song, play) and offers it as a button. Drop files onto the window, press Space
+to play, and see **Help > Setup guide** (F1). A light theme is under **View**.
+
+![awe32emu_rs, light theme](docs/gui_light.png)
 
 ## Build
 
@@ -43,18 +44,18 @@ development headers. Live audio on Linux needs `libasound2-dev`.
 
 ```sh
 # GUI (also starts when run with no arguments)
-./awe32emu_rs_v1.1.0 --gui
+./awe32emu_rs_v1.2.0 --gui
 
 # render a DOS game tune with the game's driver family and bank
-./awe32emu_rs_v1.1.0 song.xmi --rom awe32.raw --sf SBAWE32.MDI --sf BULLFROG.SBK \
+./awe32emu_rs_v1.2.0 song.xmi --rom awe32.raw --sf SBAWE32.MDI --sf BULLFROG.SBK \
     --driver dos --conf game.conf --wav out.wav
 
 # play a General MIDI file live through the Windows 95 driver logic
-./awe32emu_rs_v1.1.0 song.mid --rom awe32.raw --rombank 1mgm.sf2 --driver win95
+./awe32emu_rs_v1.2.0 song.mid --rom awe32.raw --rombank 1mgm.sf2 --driver win95
 ```
 
 The full option reference is in
-[USAGE_awe32emu_rs_v1.1.0.md](USAGE_awe32emu_rs_v1.1.0.md).
+[USAGE_awe32emu_rs_v1.2.0.md](USAGE_awe32emu_rs_v1.2.0.md).
 
 ## Data you supply
 
@@ -80,6 +81,7 @@ From v1.0.1 the log warns about this, and the GUI asks before playing.
 ```
 main.rs     CLI (option-compatible with AWE32Emu) / GUI launcher, changelog
 gui.rs      FLTK window; one worker thread, messages over an fltk channel
+widgets.rs  flat themed buttons, channel pads and timeline
 engine.rs   session set-up in the exact C++ order, WAV/replay/export, conf
 midi.rs     SMF + XMI loaders, frame-accurate sequencer
 synth.rs    driver layer: voice allocation and register sequences (dos/sdk/win95)

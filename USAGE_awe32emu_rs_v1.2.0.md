@@ -1,4 +1,4 @@
-# awe32emu_rs v1.1.0 — Usage
+# awe32emu_rs v1.2.0 — Usage
 
 ```
 awe32emu_rs <file.mid|file.xmi> [options]
@@ -54,19 +54,17 @@ Start `awe32emu_rs` with no arguments (or `--gui`).
 
 ![dark theme](docs/gui_dark.png)
 
-**Readiness banner.** The coloured bar at the top tells you what is missing:
-amber = something needs attention (for example a Wave ROM but no bank, which
-would only give test beeps), blue = choose a song, green = ready. Click it for
-the setup guide. The chips next to Song / Wave ROM / Conf show *found*,
-*needed*, *optional* or *not found*.
+**Status header.** It names the state (set up, add a bank, choose a song, ready,
+playing) and its blue button does the next step. **Setup guide** (F1) explains the
+files. Each file row shows *Found*, *Needed*, *Optional* or *Missing*.
 
 **Setting up**
 1. Choose a **Song** (`.mid`, `.midi`, `.xmi`), the **Wave ROM** and, optionally, a **Conf** file.
    You can also **drag and drop** files onto the window; they are sorted by extension.
-2. Add banks with **Add...**. A bank without samples of its own (for example `1mgm.sf2`)
+2. Add banks with **Add bank...**. A bank without samples of its own (for example `1mgm.sf2`)
    is detected as a *ROM-description bank* automatically; File > Add ROM-description bank
    forces it. **Double-click** a bank to load it into a different MIDI bank number
-   (same as `@N` on the command line). **Remove**, **Up** and **Down** manage the list;
+   (same as `@N` on the command line). **Remove**, **Move up** and **Move down** manage the list;
    banks are applied in order.
 3. Pick the driver, RAM size, master volume and which MIDI channels play
    (click a channel to mute it; All / None / Invert).
@@ -76,11 +74,12 @@ the bar shows elapsed / total time. **Render WAV...** writes a file with progres
 **Export SF2...** writes the loaded banks as one SF2 file.
 
 **Shortcuts:** Space play/stop, P pause, Ctrl+O song, Ctrl+R ROM, Ctrl+B bank,
-Ctrl+E render, Ctrl+Q quit, F1 help. File > Recent songs lists the last eight songs.
+Ctrl+E render, Ctrl+L show/hide the log, Ctrl+Q quit, F1 help. File > Recent songs lists the last eight songs.
 
-**Remembered between runs:** ROM, banks, conf, driver, RAM, master volume, theme and
-window size, in `%APPDATA%\awe32emu_rs\settings.ini` (Linux: `~/.config/awe32emu_rs/`).
-Delete that file to reset. The log colours warnings amber and errors red.
+**Remembered between runs:** ROM, banks, conf, driver, RAM, master volume, theme, log
+visibility, window size, in `%APPDATA%\awe32emu_rs\settings.ini` (Linux: `~/.config/awe32emu_rs/`).
+Delete that file to reset. The activity log colours warnings amber and errors red;
+**View > Copy log** puts it on the clipboard.
 
 Each job builds a fresh synth on a worker thread, so the window stays responsive.
 

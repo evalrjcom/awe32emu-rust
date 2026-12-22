@@ -1,5 +1,19 @@
 awe32emu_rs changelog
 =====================
+v1.2.0 (2026-12-21)
+  Professional GUI pass (engine and audio output unchanged; parity 44/44).
+  - Flat dark and light themes with rounded panels, custom buttons with
+    hover, pressed, disabled and keyboard-focus states.
+  - Two columns: files and sound banks on the left, output settings and a
+    2 x 8 channel pad on the right; fixed transport bar with a timeline.
+  - Status header names the next step and offers it as one button
+    (Open Wave ROM, Add bank, Open song, Play, Stop).
+  - Bank list with columns; Remove / Move enabled only when they apply;
+    empty-list hint.
+  - Activity log can be hidden (Ctrl+L, remembered) and copied; it reopens
+    by itself when a job fails.
+  - Fix: a bank file name with '@' inside was shown with '@@'.
+  - Minimum window size is now 880 x 640.
 v1.1.0 (2026-12-21)
   GUI redesign (engine and audio output unchanged; parity 44/44).
   - Resizable layout with dark (default) and light themes, menu bar and

@@ -1,4 +1,4 @@
-// awe32emu_rs v1.1.0 — settings.rs
+// awe32emu_rs v1.2.0 — settings.rs
 // Tiny key=value settings file for the GUI (no dependencies): remembers the
 // ROM, banks, driver, RAM, master volume, theme, window size and recent songs.
 // Reads are size-capped and every value is range-checked; a damaged file just
@@ -18,6 +18,7 @@ pub struct Settings {
     pub ram_kb: i32,
     pub master: i32,
     pub dark: bool,
+    pub show_log: bool,
     pub win_w: i32,
     pub win_h: i32,
     /// (path, in_rom, midi_bank) — midi_bank -1 = as stored
@@ -28,7 +29,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Settings { rom: String::new(), conf: String::new(), song: String::new(), driver: "win95".into(), ram_kb: 8192,
-            master: 127, dark: true, win_w: 860, win_h: 700, banks: Vec::new(), recent: Vec::new() }
+            master: 127, dark: true, show_log: true, win_w: 940, win_h: 700, banks: Vec::new(), recent: Vec::new() }
     }
 }
 
@@ -54,8 +55,9 @@ impl Settings {
                 "ram" => if let Ok(n) = v.parse::<i32>() { s.ram_kb = n.clamp(0, 0x7000) },
                 "master" => if let Ok(n) = v.parse::<i32>() { s.master = n.clamp(0, 127) },
                 "dark" => s.dark = v != "0",
+                "log" => s.show_log = v != "0",
                 "win" => if let Some((w, h)) = v.split_once('x') {
-                    if let (Ok(w), Ok(h)) = (w.parse::<i32>(), h.parse::<i32>()) { s.win_w = w.clamp(720, 4000); s.win_h = h.clamp(560, 3000); }
+                    if let (Ok(w), Ok(h)) = (w.parse::<i32>(), h.parse::<i32>()) { s.win_w = w.clamp(880, 4000); s.win_h = h.clamp(640, 3000); }
                 },
                 // bank=R|N|path  (R = ROM description bank, A = RAM bank; N = MIDI bank or -1)
                 "bank" => {
@@ -75,8 +77,8 @@ impl Settings {
         // values containing a newline would corrupt the format; strip them
         let c = |x: &str| x.replace(['\n', '\r'], "");
         let mut o = String::from("# awe32emu_rs settings\n");
-        o += &format!("rom={}\nconf={}\nsong={}\ndriver={}\nram={}\nmaster={}\ndark={}\nwin={}x{}\n",
-            c(&self.rom), c(&self.conf), c(&self.song), self.driver, self.ram_kb, self.master, self.dark as i32, self.win_w, self.win_h);
+        o += &format!("rom={}\nconf={}\nsong={}\ndriver={}\nram={}\nmaster={}\ndark={}\nlog={}\nwin={}x{}\n",
+            c(&self.rom), c(&self.conf), c(&self.song), self.driver, self.ram_kb, self.master, self.dark as i32, self.show_log as i32, self.win_w, self.win_h);
         for (p, rom, n) in &self.banks { o += &format!("bank={}|{}|{}\n", if *rom { 'R' } else { 'A' }, n, c(p)); }
         for r in self.recent.iter().take(MAX_RECENT) { o += &format!("recent={}\n", c(r)); }
         o
@@ -112,7 +114,7 @@ mod tests {
     #[test]
     fn roundtrip() {
         let mut s = Settings::default();
-        s.rom = "C:\\a b\\awe32.raw".into(); s.ram_kb = 4096; s.master = 90; s.dark = false;
+        s.rom = "C:\\a b\\awe32.raw".into(); s.ram_kb = 4096; s.master = 90; s.dark = false; s.show_log = false;
         s.banks = vec![("x/SYNTHGM.SBK".into(), false, -1), ("1mgm.sf2".into(), true, 3)];
         s.push_recent("a.mid"); s.push_recent("b.mid"); s.push_recent("a.mid");
         assert_eq!(Settings::parse(&s.render()), s);
@@ -121,6 +123,6 @@ mod tests {
     #[test]
     fn garbage_is_harmless() {
         let s = Settings::parse("ram=99999999\nmaster=-5\ndriver=evil\nwin=1x1\nbank=bad\n\u{0}\u{1}=\n");
-        assert_eq!((s.ram_kb, s.master, s.driver.as_str(), s.win_w, s.win_h, s.banks.len()), (0x7000, 0, "win95", 720, 560, 0));
+        assert_eq!((s.ram_kb, s.master, s.driver.as_str(), s.win_w, s.win_h, s.banks.len()), (0x7000, 0, "win95", 880, 640, 0));
     }
 }

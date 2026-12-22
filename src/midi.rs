@@ -1,4 +1,4 @@
-// awe32emu_rs v1.1.0 — midi.rs
+// awe32emu_rs v1.2.0 — midi.rs
 // Standard MIDI File and XMI (Miles AIL) loaders plus the frame-accurate
 // sequencer (port of MidiFile.cpp, XmiFile.cpp and Sequencer.cpp).
 // All parsing is bounds-checked; damaged tracks stop parsing instead of
@@ -133,7 +133,7 @@ pub fn load_smf_bytes(buf: &[u8]) -> Result<Sequence, String> {
     let ntracks = u16::from_be_bytes([buf[10], buf[11]]);
     let division = u16::from_be_bytes([buf[12], buf[13]]);
     if division & 0x8000 != 0 { return Err("SMPTE division is not supported yet".into()); }
-    // v1.1.0: division 0 freezes the sequencer clock (ticks never advance), so
+    // v1.0.2: division 0 freezes the sequencer clock (ticks never advance), so
     // rendering never terminated and the WAV grew until the disk was full.
     if division == 0 { return Err("Invalid division 0 (ticks per quarter note) in the MThd header".into()); }
     let mut pos = 8usize.saturating_add(header_len);
@@ -323,7 +323,7 @@ mod tests {
         assert_eq!(Sequence::default().duration_secs(), 0.0);
     }
     #[test]
-    fn smf_division_zero_rejected() { // v1.1.0: used to hang the renderer
+    fn smf_division_zero_rejected() { // v1.0.2: used to hang the renderer
         let mut f = b"MThd".to_vec();
         f.extend_from_slice(&[0, 0, 0, 6, 0, 0, 0, 1, 0, 0]);
         f.extend_from_slice(b"MTrk\0\0\0\0");
